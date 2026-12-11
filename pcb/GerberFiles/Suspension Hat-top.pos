@@ -1,0 +1,21 @@
+### Footprint positions - created on 2026-11-23T17:12:51+0000 ###
+### Printed by KiCad version 9.0.8
+## Unit = mm, Angle = deg.
+## Side : top
+# Ref     Val                   Package                                                            PosX       PosY       Rot  Side
+C1        10µF                  C_0805_2012Metric                                              156.5500  -136.0000   90.0000  top
+C2        22µF                  C_0805_2012Metric                                              164.5000  -136.0000   90.0000  top
+C3        100nF                 C_0805_2012Metric                                              163.5500  -124.0000    0.0000  top
+D1        D_TVS                 D_SMB                                                          164.3500  -130.0000    0.0000  top
+J2        Screw_Terminal_01x06  TerminalBlock_Phoenix_PT-1,5-6-3.5-H_1x06_P3.50mm_Horizontal   174.5000  -144.5000   90.0000  top
+J3        Screw_Terminal_01x04  TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal   109.3800  -152.5000    0.0000  top
+J4        Screw_Terminal_01x04  TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal   144.9600  -152.5000    0.0000  top
+J5        Screw_Terminal_01x04  TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal   170.4200  -152.5000    0.0000  top
+K1        G5LE-1                Relay_SPDT_Omron-G5LE-1                                        147.1131  -139.0320  -90.0000  top
+K2        G5LE-1                Relay_SPDT_Omron-G5LE-1                                        121.2725  -139.0000  -90.0000  top
+K3        G5LE-1                Relay_SPDT_Omron-G5LE-1                                        121.2619  -120.9532  -90.0000  top
+K4        G5LE-1                Relay_SPDT_Omron-G5LE-1                                        147.0938  -120.9340  -90.0000  top
+U1        ULN2803A              SOIC-18W_7.5x11.6mm_P1.27mm                                    172.5000  -114.9200    0.0000  top
+U2        ADS1115IDGS           TSSOP-10_3x3mm_P0.5mm                                          155.3500  -129.0000    0.0000  top
+U3        R-78E5.0-2.0          Converter_DCDC_RECOM_R-78E-0.5_THT                             159.0525  -145.2075    0.0000  top
+## End

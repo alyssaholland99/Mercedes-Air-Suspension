@@ -1,0 +1,12 @@
+"Id";"Designator";"Footprint";"Quantity";"Designation";"Supplier and ref";
+1;"K3,K1,K4,K2";"Relay_SPDT_Omron-G5LE-1";4;"G5LE-1";;;
+2;"J3,J5,J4";"TerminalBlock_Phoenix_MPT-0,5-4-2.54_1x04_P2.54mm_Horizontal";3;"Screw_Terminal_01x04";;;
+3;"J1";"PinSocket_2x20_P2.54mm_Vertical";1;"Conn_02x20_Odd_Even";;;
+4;"U1";"SOIC-18W_7.5x11.6mm_P1.27mm";1;"ULN2803A";;;
+5;"J2";"TerminalBlock_Phoenix_PT-1,5-6-3.5-H_1x06_P3.50mm_Horizontal";1;"Screw_Terminal_01x06";;;
+6;"D1";"D_SMB";1;"D_TVS";;;
+7;"C3";"C_0805_2012Metric";1;"100nF";;;
+8;"C2";"C_0805_2012Metric";1;"22µF";;;
+9;"C1";"C_0805_2012Metric";1;"10µF";;;
+10;"U3";"Converter_DCDC_RECOM_R-78E-0.5_THT";1;"R-78E5.0-2.0";;;
+11;"U2";"TSSOP-10_3x3mm_P0.5mm";1;"ADS1115IDGS";;;

@@ -1,0 +1,14 @@
+[Unit]
+Description=Air Suspension Control Web App
+After=network.target
+
+[Service]
+ExecStart=/suspension/venv/bin/python3 /suspension/src/app.py
+WorkingDirectory=/suspension/src
+StandardOutput=inherit
+StandardError=inherit
+Restart=always
+User=root
+
+[Install]
+WantedBy=multi-user.target

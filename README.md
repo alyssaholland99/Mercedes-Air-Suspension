@@ -110,7 +110,7 @@ You can then wire up the 12V and Ground using Wago connectors, the thick Red wir
 
 Wire up the controller Red and Black you soldered earlier into the Wago, making sure to match the colours (Red to Red (12V) and Black to Brown (Ground)).
 
-You'll then haave to give the big relay 12V power, wire that into the Red (12V) Wago.
+You'll then have to give the big relay 12V power, wire that into the Red (12V) Wago.
 
 Once you've done all of those steps, it should be wired in correctly and as long as the Pi powers up using the 12V to USB C cable, you should be able to control your suspension using your phone. 
 
@@ -119,3 +119,21 @@ Once you've done all of those steps, it should be wired in correctly and as long
 Connect to the WiFi network you set up earlier. 
 
 The URL to access the controls via the hotspot is [http://10.42.0.1](http://10.42.0.1) which you should be able to access via your browser. 
+
+## Testing
+
+I've been testing this in the real world for a couple of months as of 11/12/2026 and had no issues so far, this repository will continue to be updated as I learn more and implement more features. 
+
+## AI Disclosure
+
+I'm a software engineer in my day job so I understand the code however I did use Gemini to help me with some sections of the code. 
+
+All the reverse engineering of the Air Suspension controller and PCB were done manually.
+
+## Warranty Disclaimer
+
+All information, products, and services on this repository are provided on an "as is" and "as available" basis, without any warranties or representations of any kind, whether express or implied. I cannot be responsible if you break something. 
+
+## Licencing
+
+[GPL 3.0](https://www.gnu.org/licenses/gpl-3.0.txt)

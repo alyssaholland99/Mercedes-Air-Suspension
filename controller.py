@@ -1,3 +1,5 @@
+import json
+import os
 import time
 import threading
 from collections import deque
@@ -34,7 +36,9 @@ PIN_LEFT_VALVE = 24
 PIN_RIGHT_VALVE = 25
 PIN_MAIN_VALVE = 23  # Main exhaust/dump valve
 
-# Sensor Calibration Thresholds (Volts)
+CALIBRATION_FILE = "calibration.json"
+
+# Default Sensor Calibration Thresholds (Volts)
 MAX_HEIGHT_VOLTAGE_L = 2.60
 MAX_HEIGHT_VOLTAGE_R = 2.20
 MIN_HEIGHT_VOLTAGE_L = 1.40
@@ -42,6 +46,41 @@ MIN_HEIGHT_VOLTAGE_R = 0.90
 
 TARGET_MID_VOLTAGE_L = (MAX_HEIGHT_VOLTAGE_L + MIN_HEIGHT_VOLTAGE_L) / 2
 TARGET_MID_VOLTAGE_R = (MAX_HEIGHT_VOLTAGE_R + MIN_HEIGHT_VOLTAGE_R) / 2
+
+def update_mid_targets():
+    global TARGET_MID_VOLTAGE_L, TARGET_MID_VOLTAGE_R
+    TARGET_MID_VOLTAGE_L = (MAX_HEIGHT_VOLTAGE_L + MIN_HEIGHT_VOLTAGE_L) / 2
+    TARGET_MID_VOLTAGE_R = (MAX_HEIGHT_VOLTAGE_R + MIN_HEIGHT_VOLTAGE_R) / 2
+
+def load_calibration():
+    global MAX_HEIGHT_VOLTAGE_L, MAX_HEIGHT_VOLTAGE_R, MIN_HEIGHT_VOLTAGE_L, MIN_HEIGHT_VOLTAGE_R
+    if os.path.exists(CALIBRATION_FILE):
+        try:
+            with open(CALIBRATION_FILE, "r") as f:
+                data = json.load(f)
+            MAX_HEIGHT_VOLTAGE_L = float(data.get("max_l", MAX_HEIGHT_VOLTAGE_L))
+            MAX_HEIGHT_VOLTAGE_R = float(data.get("max_r", MAX_HEIGHT_VOLTAGE_R))
+            MIN_HEIGHT_VOLTAGE_L = float(data.get("min_l", MIN_HEIGHT_VOLTAGE_L))
+            MIN_HEIGHT_VOLTAGE_R = float(data.get("min_r", MIN_HEIGHT_VOLTAGE_R))
+            update_mid_targets()
+            print("[CALIBRATION] Loaded saved thresholds from calibration.json")
+        except Exception as e:
+            print(f"[WARNING] Failed to load calibration.json: {e}")
+
+def save_calibration():
+    try:
+        with open(CALIBRATION_FILE, "w") as f:
+            json.dump({
+                "min_l": MIN_HEIGHT_VOLTAGE_L,
+                "min_r": MIN_HEIGHT_VOLTAGE_R,
+                "max_l": MAX_HEIGHT_VOLTAGE_L,
+                "max_r": MAX_HEIGHT_VOLTAGE_R,
+            }, f, indent=2)
+        print("[CALIBRATION] Saved thresholds to calibration.json")
+    except Exception as e:
+        print(f"[WARNING] Failed to save calibration.json: {e}")
+
+load_calibration()
 
 # Control & Preset Tolerances
 TOLERANCE_VOLTS = 0.08       # Allowed voltage variance (+/- 0.08V)
@@ -145,8 +184,10 @@ def read_height_sensors():
 
 def volts_to_percent(v_left, v_right):
     """Converts raw sensor voltages to clamped 0.0% - 100.0% suspension height."""
-    pct_l = ((v_left - MIN_HEIGHT_VOLTAGE_L) / (MAX_HEIGHT_VOLTAGE_L - MIN_HEIGHT_VOLTAGE_L)) * 100
-    pct_r = ((v_right - MIN_HEIGHT_VOLTAGE_R) / (MAX_HEIGHT_VOLTAGE_R - MIN_HEIGHT_VOLTAGE_R)) * 100
+    span_l = MAX_HEIGHT_VOLTAGE_L - MIN_HEIGHT_VOLTAGE_L
+    span_r = MAX_HEIGHT_VOLTAGE_R - MIN_HEIGHT_VOLTAGE_R
+    pct_l = ((v_left - MIN_HEIGHT_VOLTAGE_L) / span_l) * 100 if span_l > 0 else 0.0
+    pct_r = ((v_right - MIN_HEIGHT_VOLTAGE_R) / span_r) * 100 if span_r > 0 else 0.0
 
     pct_l = max(0.0, min(100.0, pct_l))
     pct_r = max(0.0, min(100.0, pct_r))
@@ -173,11 +214,11 @@ def all_off():
         else:
             print("[MOCK] All Relays OFF")
 
-def set_relays(comp=False, left=False, right=False, main=False):
-    """Activates specified relays with max-height enforcement (unless overridden)."""
+def set_relays(comp=False, left=False, right=False, main=False, bypass_limits=False):
+    """Activates specified relays with max-height enforcement (unless overridden/calibrating)."""
     global active_start_time
     with relay_lock:
-        if comp and not ignore_sensors:
+        if comp and not ignore_sensors and not bypass_limits:
             if left and is_left_at_max():
                 left = False
             if right and is_right_at_max():
@@ -226,7 +267,7 @@ def over_inflation_watchdog():
 threading.Thread(target=over_inflation_watchdog, daemon=True).start()
 
 # ==============================================================================
-# 6. WEB UI TEMPLATE
+# 6. WEB UI TEMPLATES
 # ==============================================================================
 
 HTML_TEMPLATE = """
@@ -392,6 +433,19 @@ HTML_TEMPLATE = """
         }
         .override-panel.active-warning .override-warning-text { display: block; }
 
+        .btn-calibrate-link {
+            margin-top: 12px;
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            border: 2px solid #444;
+            color: #ddd;
+            padding: 14px 10px;
+            font-size: 0.95rem;
+            border-radius: 12px;
+        }
+        .btn-calibrate-link:active { background: #333; }
+
         /* Toggle Switch */
         .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; margin-left: 10px; }
         .switch input { opacity: 0; width: 0; height: 0; }
@@ -411,12 +465,12 @@ HTML_TEMPLATE = """
     <h1>Air Suspension Control</h1>
 
     <div class="sensor-panel">
-        <div class="sensor-card" onclick="toggleVolts('left')">
+        <div class="sensor-card" onclick="toggleVolts()">
             <div class="sensor-label">Left Height</div>
             <div class="sensor-val" id="val-left">-- %</div>
             <div class="sensor-volts" id="volts-left">-- V</div>
         </div>
-        <div class="sensor-card" onclick="toggleVolts('right')">
+        <div class="sensor-card" onclick="toggleVolts()">
             <div class="sensor-label">Right Height</div>
             <div class="sensor-val" id="val-right">-- %</div>
             <div class="sensor-volts" id="volts-right">-- V</div>
@@ -465,11 +519,13 @@ HTML_TEMPLATE = """
         </div>
     </div>
 
+    <button class="btn-calibrate-link ctrl-btn" onclick="startCalibration()">Calibrate Sensors</button>
+
     <script>
         const MAX_RUN_TIME = {{ max_run_time }};
         let activeAction = null;
         let isPresetRunning = false;
-        let showVolts = { left: false, right: false };
+        let showVolts = false;
         let lastSensorData = null;
 
         // Prevent long-press context menus & text selection on mobile
@@ -551,6 +607,16 @@ HTML_TEMPLATE = """
             .catch(() => {
                 checkbox.checked = !checkbox.checked;
             });
+        }
+
+        function startCalibration() {
+            const confirmed = confirm(
+                "Are you ready to calibrate the height sensors now?\\n\\n" +
+                "Make sure the car is in neutral on flat ground before continuing."
+            );
+            if (confirmed) {
+                window.location.href = '/calibrate';
+            }
         }
 
         function handleTouchStart(e, action) {
@@ -655,6 +721,286 @@ HTML_TEMPLATE = """
 </html>
 """
 
+CALIBRATE_TEMPLATE = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sensor Calibration</title>
+    <style>
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 15px;
+        }
+        h1 { margin-bottom: 10px; font-size: 1.4rem; text-align: center; text-transform: uppercase; color: #888; }
+        .step-badge {
+            background: #01579b;
+            color: #4fc3f7;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+        }
+        .instructions {
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 15px;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            color: #ddd;
+            text-align: center;
+        }
+        .sensor-panel {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+        }
+        .sensor-card { text-align: center; flex: 1; }
+        .sensor-card:first-child { border-right: 1px solid #333; }
+        .sensor-label { font-size: 0.8rem; color: #aaa; text-transform: uppercase; }
+        .sensor-val { font-size: 1.6rem; font-weight: bold; color: #4caf50; margin-top: 5px; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .full-width { grid-column: span 2; }
+
+        button {
+            background: #2a2a2a;
+            border: 2px solid #333;
+            color: #fff;
+            padding: 18px 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.05s ease, transform 0.05s ease, border-color 0.05s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        button:active, button.active { transform: scale(0.95); filter: brightness(1.3); }
+
+        .btn-estop {
+            background: #d32f2f;
+            border-color: #ff5252;
+            color: #ffffff;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            box-shadow: 0 0 12px rgba(211, 47, 47, 0.4);
+        }
+        .btn-up { border-color: #2e7d32; }
+        .btn-up:active, .btn-up.active { background-color: #4caf50; border-color: #81c784; color: #000; }
+        .btn-down { border-color: #c62828; }
+        .btn-down:active, .btn-down.active { background-color: #f44336; border-color: #e57373; color: #fff; }
+
+        .btn-calibrate {
+            background: #ff9800;
+            border-color: #ffb74d;
+            color: #000;
+            font-size: 1.05rem;
+            margin-top: 6px;
+        }
+        .btn-calibrate.high {
+            background: #4caf50;
+            border-color: #81c784;
+            color: #000;
+        }
+        .btn-back {
+            margin-top: 15px;
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            border: 1px solid #444;
+            color: #aaa;
+            padding: 14px;
+            font-size: 0.9rem;
+        }
+        .status-box {
+            margin-top: 15px;
+            padding: 10px;
+            background: #1e1e1e;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <h1>Sensor Calibration</h1>
+    <div class="step-badge" id="step-badge">Step 1 of 2: Low Position</div>
+
+    <div class="instructions" id="instructions">
+        Park on level ground, get out of the car, and use the manual controls below to lower the suspension as low as it can go. Then tap <strong>Calibrate Low Position</strong>.
+    </div>
+
+    <div class="sensor-panel">
+        <div class="sensor-card">
+            <div class="sensor-label">Left Voltage</div>
+            <div class="sensor-val" id="volts-left">-- V</div>
+        </div>
+        <div class="sensor-card">
+            <div class="sensor-label">Right Voltage</div>
+            <div class="sensor-val" id="volts-right">-- V</div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <button class="full-width btn-estop" onclick="emergencyStop()">Emergency Stop</button>
+
+        <button class="full-width btn-up" ontouchstart="handleTouchStart(event, 'all_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_up')" onmouseup="stop()">Up</button>
+        <button class="full-width btn-down" ontouchstart="handleTouchStart(event, 'all_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_down')" onmouseup="stop()">Down</button>
+        <button class="btn-up" ontouchstart="handleTouchStart(event, 'left_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_up')" onmouseup="stop()">Left Up</button>
+        <button class="btn-up" ontouchstart="handleTouchStart(event, 'right_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_up')" onmouseup="stop()">Right Up</button>
+        <button class="btn-down" ontouchstart="handleTouchStart(event, 'left_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_down')" onmouseup="stop()">Left Down</button>
+        <button class="btn-down" ontouchstart="handleTouchStart(event, 'right_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_down')" onmouseup="stop()">Right Down</button>
+
+        <button id="btn-calibrate" class="full-width btn-calibrate" onclick="saveStep()">Calibrate Low Position</button>
+    </div>
+
+    <div class="status-box" id="status">Status: Ready</div>
+    <button class="btn-back" onclick="window.location.href='/'">Back to Main Control</button>
+
+    <script>
+        let currentStep = 1;
+        let activeAction = null;
+
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+            btn.addEventListener('selectstart', e => e.preventDefault());
+        });
+        window.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); return false; };
+
+        function handleTouchStart(e, action) {
+            if (e.cancelable) e.preventDefault();
+            e.currentTarget.classList.add('active');
+            start(action);
+        }
+
+        function handleTouchEnd(e) {
+            if (e.cancelable) e.preventDefault();
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            stop();
+        }
+
+        window.addEventListener('touchcancel', handleTouchEnd);
+
+        function updateSensors() {
+            fetch('/api/sensors')
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('volts-left').innerText = data.left_volts.toFixed(2) + ' V';
+                    document.getElementById('volts-right').innerText = data.right_volts.toFixed(2) + ' V';
+                }).catch(() => {});
+        }
+
+        setInterval(updateSensors, 300);
+        updateSensors();
+
+        function start(action) {
+            if (activeAction === action) return;
+            activeAction = action;
+            document.getElementById('status').innerText = "Active: " + action.replace('_', ' ').toUpperCase();
+            fetch('/api/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action, bypass_limits: true })
+            }).then(r => {
+                if (!r.ok) {
+                    r.json().then(err => {
+                        document.getElementById('status').innerText = "ERROR: " + err.message;
+                    });
+                }
+            });
+        }
+
+        function stop() {
+            if (!activeAction) return;
+            activeAction = null;
+            document.getElementById('status').innerText = "Status: Idle";
+            fetch('/api/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'stop' })
+            });
+        }
+
+        function emergencyStop() {
+            activeAction = null;
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('status').innerText = "EMERGENCY STOP TRIGGERED";
+            fetch('/api/estop', { method: 'POST' })
+                .then(r => r.json())
+                .then(res => {
+                    document.getElementById('status').innerText = "Status: " + res.message;
+                });
+        }
+
+        function saveStep() {
+            const endpoint = currentStep === 1 ? '/api/calibrate/low' : '/api/calibrate/high';
+            fetch(endpoint, { method: 'POST' })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.status !== 'ok') {
+                        document.getElementById('status').innerText = "Error: " + res.message;
+                        return;
+                    }
+                    document.getElementById('status').innerText = res.message;
+
+                    if (currentStep === 1) {
+                        currentStep = 2;
+                        document.getElementById('step-badge').innerText = "Step 2 of 2: High Position";
+                        document.getElementById('instructions').innerHTML =
+                            "Now use the manual controls to raise the suspension to its maximum safe height. Then tap <strong>Calibrate High Position</strong>.";
+                        const btn = document.getElementById('btn-calibrate');
+                        btn.innerText = "Calibrate High Position";
+                        btn.classList.add('high');
+                    } else {
+                        alert("Calibration complete! Returning to main control.");
+                        window.location.href = '/';
+                    }
+                })
+                .catch(() => {
+                    document.getElementById('status').innerText = "Error: Calibration request failed";
+                });
+        }
+    </script>
+</body>
+</html>
+"""
+
 # ==============================================================================
 # 7. FLASK ROUTES
 # ==============================================================================
@@ -662,6 +1008,10 @@ HTML_TEMPLATE = """
 @app.route('/')
 def index():
     return render_template_string(HTML_TEMPLATE, max_run_time=MAX_RUN_TIME)
+
+@app.route('/calibrate')
+def calibrate_page():
+    return render_template_string(CALIBRATE_TEMPLATE)
 
 @app.route('/api/sensors', methods=['GET'])
 def get_sensors():
@@ -675,6 +1025,38 @@ def get_sensors():
         "right_volts": v_right,
         "remaining_time": remaining,
         "ignore_sensors": ignore_sensors
+    })
+
+@app.route('/api/calibrate/low', methods=['POST'])
+def calibrate_low():
+    """Saves current sensor voltages as the 0% minimum height thresholds."""
+    global MIN_HEIGHT_VOLTAGE_L, MIN_HEIGHT_VOLTAGE_R
+    all_off()
+    v_left, v_right = read_height_sensors()
+    with relay_lock:
+        MIN_HEIGHT_VOLTAGE_L = v_left
+        MIN_HEIGHT_VOLTAGE_R = v_right
+        update_mid_targets()
+        save_calibration()
+    return jsonify({
+        "status": "ok",
+        "message": f"Low Position Saved (L: {v_left:.2f}V, R: {v_right:.2f}V)"
+    })
+
+@app.route('/api/calibrate/high', methods=['POST'])
+def calibrate_high():
+    """Saves current sensor voltages as the 100% maximum height thresholds."""
+    global MAX_HEIGHT_VOLTAGE_L, MAX_HEIGHT_VOLTAGE_R
+    all_off()
+    v_left, v_right = read_height_sensors()
+    with relay_lock:
+        MAX_HEIGHT_VOLTAGE_L = v_left
+        MAX_HEIGHT_VOLTAGE_R = v_right
+        update_mid_targets()
+        save_calibration()
+    return jsonify({
+        "status": "ok",
+        "message": f"High Position Saved (L: {v_left:.2f}V, R: {v_right:.2f}V)"
     })
 
 @app.route('/api/ignore-sensors', methods=['POST'])
@@ -698,13 +1080,14 @@ def estop():
 def control():
     data = request.get_json() or {}
     action = data.get('action')
+    bypass_limits = bool(data.get('bypass_limits', False))
 
     if action == 'stop':
         all_off()
         return jsonify({"status": "ok", "action": "stop"})
 
-    # Safety Check 1: Over-inflation protection (skipped if ignore_sensors is True)
-    if not ignore_sensors:
+    # Safety Check 1: Over-inflation protection (skipped if ignore_sensors or calibrating)
+    if not ignore_sensors and not bypass_limits:
         if action == 'all_up' and is_left_at_max() and is_right_at_max():
             all_off()
             return jsonify({"status": "error", "message": "Both Sides at Max Height!"}), 400
@@ -722,16 +1105,18 @@ def control():
 
     all_off()
 
+    skip = ignore_sensors or bypass_limits
     if action == 'all_up':
         set_relays(
             comp=True,
-            left=True if ignore_sensors else not is_left_at_max(),
-            right=True if ignore_sensors else not is_right_at_max()
+            left=True if skip else not is_left_at_max(),
+            right=True if skip else not is_right_at_max(),
+            bypass_limits=bypass_limits
         )
     elif action == 'left_up':
-        set_relays(comp=True, left=True if ignore_sensors else not is_left_at_max())
+        set_relays(comp=True, left=True if skip else not is_left_at_max(), bypass_limits=bypass_limits)
     elif action == 'right_up':
-        set_relays(comp=True, right=True if ignore_sensors else not is_right_at_max())
+        set_relays(comp=True, right=True if skip else not is_right_at_max(), bypass_limits=bypass_limits)
     elif action == 'left_down':
         set_relays(left=True, main=True)
     elif action == 'right_down':

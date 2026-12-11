@@ -97,8 +97,8 @@ Before starting, strip a thick wire (1.5mm2+) and solder it to the underside of 
 | 10 | Black | Relay Ground | Wire the black from the Relay to this |
 | 11 | Unused | | Ground |
 | 12 | Unused | | Ground |
-| 13 | (Blue & Green) & (Blue & Yellow) | 3.3v reverence to height sensor |  |
-| 14 | (Brown & Green) & (Brown & Yellow) | | Ground reference to height sensor |
+| 13 | (Blue & Green) & (Blue & Yellow) | 3.3v reference to height sensor |  |
+| 14 | (Brown & Green) & (Brown & Yellow) | Ground reference to height sensor |  |
 | 15 | Yellow | Height Sensor | |
 | 16 | Orange | Height Sensor | |
 | 17 | Unused | | Can be used for the purple/green sensor cable for redundancy but not implemented in code |

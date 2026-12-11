@@ -93,13 +93,15 @@ stop_event = threading.Event()  # Signals running presets to abort immediately
 relay_lock = threading.RLock()  # Prevents race conditions between routes & watchdog
 relay_state = {"comp": False, "left": False, "right": False, "main": False}
 
+# Sensor override flag (OFF by default so height protection is active)
+ignore_sensors = False
+
 def get_recent_run_time():
     """Calculates total active relay seconds within the rolling window."""
     now = time.time()
     cutoff = now - WINDOW_SIZE
     total_seconds = 0.0
 
-    # Discard entries older than the rolling window
     while usage_history and usage_history[0][1] < cutoff:
         usage_history.popleft()
 
@@ -172,11 +174,10 @@ def all_off():
             print("[MOCK] All Relays OFF")
 
 def set_relays(comp=False, left=False, right=False, main=False):
-    """Activates specified relays with max-height enforcement and starts the duty-cycle timer."""
+    """Activates specified relays with max-height enforcement (unless overridden)."""
     global active_start_time
     with relay_lock:
-        # Never allow inflation on a side that is already at 100%
-        if comp:
+        if comp and not ignore_sensors:
             if left and is_left_at_max():
                 left = False
             if right and is_right_at_max():
@@ -200,7 +201,7 @@ def over_inflation_watchdog():
     while True:
         time.sleep(WATCHDOG_INTERVAL_SEC)
         with relay_lock:
-            if not relay_state["comp"]:
+            if not relay_state["comp"] or ignore_sensors:
                 continue
 
             v_left, v_right = read_height_sensors()
@@ -262,10 +263,11 @@ HTML_TEMPLATE = """
             margin-bottom: 15px;
             border: 1px solid #333;
         }
-        .sensor-card { text-align: center; flex: 1; }
+        .sensor-card { text-align: center; flex: 1; cursor: pointer; user-select: none; -webkit-user-select: none; }
         .sensor-card:first-child { border-right: 1px solid #333; }
         .sensor-label { font-size: 0.8rem; color: #aaa; text-transform: uppercase; }
         .sensor-val { font-size: 1.6rem; font-weight: bold; color: #4caf50; margin-top: 5px; }
+        .sensor-volts { font-size: 0.85rem; color: #aaa; margin-top: 4px; display: none; }
 
         .duty-panel {
             width: 100%;
@@ -335,6 +337,9 @@ HTML_TEMPLATE = """
         .btn-auto-side { border-color: #0288d1; background: #01579b; }
         .btn-auto-side:active, .btn-auto-side.active { background-color: #0288d1; border-color: #4fc3f7; }
 
+        .btn-max-all { border-color: #4caf50; background: #1b5e20; color: #fff; }
+        .btn-max-all:active, .btn-max-all.active { background-color: #4caf50; border-color: #81c784; color: #000; }
+
         .btn-balance-all { border-color: #ff9800; background: #e65100; color: #fff; }
         .btn-balance-all:active, .btn-balance-all.active { background-color: #ff9800; border-color: #ffb74d; color: #000; }
 
@@ -352,19 +357,69 @@ HTML_TEMPLATE = """
             font-size: 0.85rem;
             color: #aaa;
         }
+
+        /* Sensor Override Switch Panel */
+        .override-panel {
+            margin-top: 15px;
+            padding: 12px 15px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .override-panel.active-warning {
+            border-color: #f44336;
+            background: #2b1414;
+        }
+        .override-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .override-title { font-size: 0.9rem; font-weight: bold; color: #ddd; }
+        .override-sub { font-size: 0.75rem; color: #999; margin-top: 3px; }
+        .override-warning-text {
+            display: none;
+            margin-top: 10px;
+            padding: 8px;
+            background: #b71c1c;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-align: center;
+        }
+        .override-panel.active-warning .override-warning-text { display: block; }
+
+        /* Toggle Switch */
+        .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; margin-left: 10px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #444; transition: .2s; border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+            background-color: white; transition: .2s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #f44336; }
+        input:checked + .slider:before { transform: translateX(24px); }
     </style>
 </head>
 <body>
     <h1>Air Suspension Control</h1>
 
     <div class="sensor-panel">
-        <div class="sensor-card">
+        <div class="sensor-card" onclick="toggleVolts('left')">
             <div class="sensor-label">Left Height</div>
             <div class="sensor-val" id="val-left">-- %</div>
+            <div class="sensor-volts" id="volts-left">-- V</div>
         </div>
-        <div class="sensor-card">
+        <div class="sensor-card" onclick="toggleVolts('right')">
             <div class="sensor-label">Right Height</div>
             <div class="sensor-val" id="val-right">-- %</div>
+            <div class="sensor-volts" id="volts-right">-- V</div>
         </div>
     </div>
 
@@ -385,16 +440,37 @@ HTML_TEMPLATE = """
         <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'left_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_down')" onmouseup="stop()">Left Down</button>
         <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'right_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_down')" onmouseup="stop()">Right Down</button>
 
-        <button class="full-width btn-auto-side ctrl-btn" onclick="triggerAction('/api/auto-balance')">L + R Balance</button>
-        <button class="full-width btn-balance-all ctrl-btn" onclick="triggerAction('/api/preset-middle')">Level Out</button>
-        <button class="full-width btn-dump-all ctrl-btn" onclick="triggerAction('/api/preset-bottom')">Lowest Position</button>
+        <button class="full-width btn-balance-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-middle')">Auto Level Out</button>
+        <button class="full-width btn-auto-side ctrl-btn preset-btn" onclick="triggerAction('/api/auto-balance')">L + R Balance</button>
+        <button class="btn-dump-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-bottom')">Lowest Position</button>
+        <button class="btn-max-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-top')">Highest Position</button>
     </div>
 
     <div class="status-box" id="status">Status: Idle</div>
 
+    <!-- SENSOR OVERRIDE SWITCH -->
+    <div class="override-panel" id="override-panel">
+        <div class="override-row">
+            <div>
+                <div class="override-title">Ignore Sensor Height</div>
+                <div class="override-sub">Emergency bypass if a height sensor is faulty</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggle-ignore-sensors" onchange="toggleIgnoreSensors(this)">
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="override-warning-text">
+            WARNING: Over-inflation protection is DISABLED! Watch the car visually so you do not burst the bags.
+        </div>
+    </div>
+
     <script>
         const MAX_RUN_TIME = {{ max_run_time }};
         let activeAction = null;
+        let isPresetRunning = false;
+        let showVolts = { left: false, right: false };
+        let lastSensorData = null;
 
         // Prevent long-press context menus & text selection on mobile
         document.querySelectorAll('button').forEach(btn => {
@@ -403,10 +479,77 @@ HTML_TEMPLATE = """
         });
         window.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); return false; };
 
+        function toggleVolts() {
+            showVolts = !showVolts;
+            const display = showVolts ? 'block' : 'none';
+            document.getElementById('volts-left').style.display = display;
+            document.getElementById('volts-right').style.display = display;
+            if (lastSensorData) {
+                renderSensors(lastSensorData);
+            }
+        }
+
+        function renderSensors(data) {
+            document.getElementById('val-left').innerText = data.left.toFixed(0) + '%';
+            document.getElementById('val-right').innerText = data.right.toFixed(0) + '%';
+            document.getElementById('volts-left').innerText = data.left_volts.toFixed(2) + ' V';
+            document.getElementById('volts-right').innerText = data.right_volts.toFixed(2) + ' V';
+        }
+
         function setControlsDisabled(disabled) {
+            isPresetRunning = disabled;
             document.querySelectorAll('.ctrl-btn').forEach(btn => {
                 btn.disabled = disabled;
                 if (disabled) btn.classList.remove('active');
+            });
+            if (!disabled) {
+                syncPresetButtons();
+            }
+        }
+
+        function syncPresetButtons() {
+            const ignoreOn = document.getElementById('toggle-ignore-sensors').checked;
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.disabled = isPresetRunning || ignoreOn;
+            });
+        }
+
+        function applyOverrideUI(enabled) {
+            const panel = document.getElementById('override-panel');
+            const checkbox = document.getElementById('toggle-ignore-sensors');
+            checkbox.checked = enabled;
+            if (enabled) {
+                panel.classList.add('active-warning');
+            } else {
+                panel.classList.remove('active-warning');
+            }
+            syncPresetButtons();
+        }
+
+        function toggleIgnoreSensors(checkbox) {
+            if (checkbox.checked) {
+                const confirmed = confirm(
+                    "WARNING: Ignoring sensor heights disables over-inflation protection!\\n\\n" +
+                    "Only use this if a sensor is faulty. You must watch the car manually to avoid bursting the air bags.\\n\\n" +
+                    "Enable sensor bypass?"
+                );
+                if (!confirmed) {
+                    checkbox.checked = false;
+                    return;
+                }
+            }
+
+            fetch('/api/ignore-sensors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ignore: checkbox.checked })
+            })
+            .then(r => r.json())
+            .then(data => {
+                applyOverrideUI(data.ignore_sensors);
+            })
+            .catch(() => {
+                checkbox.checked = !checkbox.checked;
             });
         }
 
@@ -429,8 +572,8 @@ HTML_TEMPLATE = """
             fetch('/api/sensors')
                 .then(r => r.json())
                 .then(data => {
-                    document.getElementById('val-left').innerText = data.left.toFixed(0) + ' %';
-                    document.getElementById('val-right').innerText = data.right.toFixed(0) + ' %';
+                    lastSensorData = data;
+                    renderSensors(data);
                     
                     let remaining = data.remaining_time;
                     let pct = (remaining / MAX_RUN_TIME) * 100;
@@ -442,6 +585,8 @@ HTML_TEMPLATE = """
                     if (pct < 20) bar.style.backgroundColor = '#f44336';
                     else if (pct < 50) bar.style.backgroundColor = '#ff9800';
                     else bar.style.backgroundColor = '#4caf50';
+
+                    applyOverrideUI(data.ignore_sensors);
                 }).catch(() => {});
         }
 
@@ -523,7 +668,24 @@ def get_sensors():
     v_left, v_right = read_height_sensors()
     pct_l, pct_r = volts_to_percent(v_left, v_right)
     remaining = max(0.0, round(MAX_RUN_TIME - get_recent_run_time(), 1))
-    return jsonify({"left": pct_l, "right": pct_r, "remaining_time": remaining})
+    return jsonify({
+        "left": pct_l,
+        "right": pct_r,
+        "left_volts": v_left,
+        "right_volts": v_right,
+        "remaining_time": remaining,
+        "ignore_sensors": ignore_sensors
+    })
+
+@app.route('/api/ignore-sensors', methods=['POST'])
+def set_ignore_sensors():
+    """Toggles the sensor height bypass on or off."""
+    global ignore_sensors
+    data = request.get_json() or {}
+    with relay_lock:
+        ignore_sensors = bool(data.get('ignore', False))
+    print(f"[SAFETY] Ignore Sensor Height set to: {ignore_sensors}")
+    return jsonify({"status": "ok", "ignore_sensors": ignore_sensors})
 
 @app.route('/api/estop', methods=['POST'])
 def estop():
@@ -541,16 +703,17 @@ def control():
         all_off()
         return jsonify({"status": "ok", "action": "stop"})
 
-    # Safety Check 1: Over-inflation protection
-    if action == 'all_up' and is_left_at_max() and is_right_at_max():
-        all_off()
-        return jsonify({"status": "error", "message": "Both Sides at Max Height!"}), 400
-    if action == 'left_up' and is_left_at_max():
-        all_off()
-        return jsonify({"status": "error", "message": "Left Side at Max Height!"}), 400
-    if action == 'right_up' and is_right_at_max():
-        all_off()
-        return jsonify({"status": "error", "message": "Right Side at Max Height!"}), 400
+    # Safety Check 1: Over-inflation protection (skipped if ignore_sensors is True)
+    if not ignore_sensors:
+        if action == 'all_up' and is_left_at_max() and is_right_at_max():
+            all_off()
+            return jsonify({"status": "error", "message": "Both Sides at Max Height!"}), 400
+        if action == 'left_up' and is_left_at_max():
+            all_off()
+            return jsonify({"status": "error", "message": "Left Side at Max Height!"}), 400
+        if action == 'right_up' and is_right_at_max():
+            all_off()
+            return jsonify({"status": "error", "message": "Right Side at Max Height!"}), 400
 
     # Safety Check 2: Thermal duty cycle limit
     if not can_activate():
@@ -560,11 +723,15 @@ def control():
     all_off()
 
     if action == 'all_up':
-        set_relays(comp=True, left=not is_left_at_max(), right=not is_right_at_max())
+        set_relays(
+            comp=True,
+            left=True if ignore_sensors else not is_left_at_max(),
+            right=True if ignore_sensors else not is_right_at_max()
+        )
     elif action == 'left_up':
-        set_relays(comp=True, left=not is_left_at_max())
+        set_relays(comp=True, left=True if ignore_sensors else not is_left_at_max())
     elif action == 'right_up':
-        set_relays(comp=True, right=not is_right_at_max())
+        set_relays(comp=True, right=True if ignore_sensors else not is_right_at_max())
     elif action == 'left_down':
         set_relays(left=True, main=True)
     elif action == 'right_down':
@@ -577,6 +744,9 @@ def control():
 @app.route('/api/auto-balance', methods=['POST'])
 def auto_balance():
     """Dumps the higher side in pulses until Left and Right percentages match."""
+    if ignore_sensors:
+        return jsonify({"status": "error", "message": "Presets disabled while ignoring sensors."}), 400
+
     stop_event.clear()
     all_off()
     if not can_activate():
@@ -600,7 +770,6 @@ def auto_balance():
         elif diff < -BALANCE_TOLERANCE_PCT:
             set_relays(right=True, main=True)
 
-        # Interruptible sleep: wakes immediately if E-Stop is pressed
         if stop_event.wait(PULSE_DURATION_SEC):
             all_off()
             return jsonify({"status": "aborted", "message": "L/R Balance Aborted (E-Stop)"})
@@ -610,9 +779,47 @@ def auto_balance():
     pct_l, pct_r = volts_to_percent(v_left, v_right)
     return jsonify({"status": "ok", "message": f"L/R Balance Complete ({pct_l:.0f}% / {pct_r:.0f}%)"})
 
+@app.route('/api/preset-top', methods=['POST'])
+def preset_top():
+    """Inflates in pulses until both sensors reach their maximum voltage thresholds (100%)."""
+    if ignore_sensors:
+        return jsonify({"status": "error", "message": "Presets disabled while ignoring sensors."}), 400
+
+    stop_event.clear()
+    all_off()
+    if not can_activate():
+        return jsonify({"status": "error", "message": "Thermal limit reached! Please wait."}), 429
+
+    for _ in range(20):
+        if stop_event.is_set():
+            all_off()
+            return jsonify({"status": "aborted", "message": "Max Lift Aborted (E-Stop)"})
+
+        left_at_top = is_left_at_max()
+        right_at_top = is_right_at_max()
+
+        if left_at_top and right_at_top:
+            all_off()
+            v_left, v_right = read_height_sensors()
+            pct_l, pct_r = volts_to_percent(v_left, v_right)
+            return jsonify({"status": "ok", "message": f"Max Height Reached! ({pct_l:.0f}%, {pct_r:.0f}%)"})
+
+        set_relays(comp=True, left=not left_at_top, right=not right_at_top)
+        if stop_event.wait(PULSE_DURATION_SEC):
+            all_off()
+            return jsonify({"status": "aborted", "message": "Max Lift Aborted (E-Stop)"})
+        all_off()
+
+    v_left, v_right = read_height_sensors()
+    pct_l, pct_r = volts_to_percent(v_left, v_right)
+    return jsonify({"status": "ok", "message": f"Max Height Complete ({pct_l:.0f}%, {pct_r:.0f}%)"})
+
 @app.route('/api/preset-middle', methods=['POST'])
 def preset_middle():
     """Adjusts both sides step-by-step to reach TARGET_MID_VOLTAGE (~50%)."""
+    if ignore_sensors:
+        return jsonify({"status": "error", "message": "Presets disabled while ignoring sensors."}), 400
+
     stop_event.clear()
     all_off()
     if not can_activate():
@@ -659,6 +866,9 @@ def preset_middle():
 @app.route('/api/preset-bottom', methods=['POST'])
 def preset_bottom():
     """Dumps air in pulses until both sensors reach their minimum voltage thresholds (0%)."""
+    if ignore_sensors:
+        return jsonify({"status": "error", "message": "Presets disabled while ignoring sensors."}), 400
+
     stop_event.clear()
     all_off()
     if not can_activate():

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Air Suspension Control</title>
+    <style>
+        * { box-sizing: border-box; touch-action: manipulation; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 15px;
+        }
+        h1 { margin-bottom: 15px; font-size: 1.4rem; text-align: center; text-transform: uppercase; color: #888; }
+        
+        .sensor-panel {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+        }
+        .sensor-card { text-align: center; flex: 1; cursor: pointer; user-select: none; -webkit-user-select: none; }
+        .sensor-card:first-child { border-right: 1px solid #333; }
+        .sensor-label { font-size: 0.8rem; color: #aaa; text-transform: uppercase; }
+        .sensor-val { font-size: 1.6rem; font-weight: bold; color: #4caf50; margin-top: 5px; }
+        .sensor-volts { font-size: 0.85rem; color: #aaa; margin-top: 4px; display: none; }
+
+        .duty-panel {
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            padding: 10px 15px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+            text-align: center;
+        }
+        .duty-label { font-size: 0.75rem; color: #aaa; text-transform: uppercase; margin-bottom: 5px; }
+        .duty-bar-bg { background: #333; height: 8px; border-radius: 4px; overflow: hidden; }
+        .duty-bar-fill { background: #4caf50; height: 100%; width: 100%; transition: width 0.3s ease, background 0.3s ease; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .full-width { grid-column: span 2; }
+
+        button {
+            background: #2a2a2a;
+            border: 2px solid #333;
+            color: #fff;
+            padding: 20px 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.05s ease, transform 0.05s ease, border-color 0.05s ease, opacity 0.2s ease;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            touch-action: none;
+        }
+        button:active, button.active { transform: scale(0.95); filter: brightness(1.3); }
+        button:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+            cursor: not-allowed;
+            filter: grayscale(80%);
+        }
+
+        .btn-estop {
+            background: #d32f2f;
+            border-color: #ff5252;
+            color: #ffffff;
+            font-size: 1.15rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 18px 10px;
+            box-shadow: 0 0 12px rgba(211, 47, 47, 0.4);
+        }
+        .btn-estop:active { background: #b71c1c; border-color: #ff8a80; }
+
+        .btn-up { border-color: #2e7d32; }
+        .btn-up:active, .btn-up.active { background-color: #4caf50; border-color: #81c784; color: #000; }
+
+        .btn-down { border-color: #c62828; }
+        .btn-down:active, .btn-down.active { background-color: #f44336; border-color: #e57373; color: #fff; }
+
+        .btn-auto-side { border-color: #0288d1; background: #01579b; }
+        .btn-auto-side:active, .btn-auto-side.active { background-color: #0288d1; border-color: #4fc3f7; }
+
+        .btn-max-all { border-color: #4caf50; background: #1b5e20; color: #fff; }
+        .btn-max-all:active, .btn-max-all.active { background-color: #4caf50; border-color: #81c784; color: #000; }
+
+        .btn-balance-all { border-color: #ff9800; background: #e65100; color: #fff; }
+        .btn-balance-all:active, .btn-balance-all.active { background-color: #ff9800; border-color: #ffb74d; color: #000; }
+
+        .btn-dump-all { border-color: #b71c1c; background: #880e4f; color: #fff; }
+        .btn-dump-all:active, .btn-dump-all.active { background-color: #d32f2f; border-color: #ef5350; color: #fff; }
+
+        .status-box {
+            margin-top: 20px;
+            padding: 10px;
+            background: #1e1e1e;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #aaa;
+        }
+
+        .override-panel {
+            margin-top: 15px;
+            padding: 12px 15px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .override-panel.active-warning {
+            border-color: #f44336;
+            background: #2b1414;
+        }
+        .override-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .override-title { font-size: 0.9rem; font-weight: bold; color: #ddd; }
+        .override-sub { font-size: 0.75rem; color: #999; margin-top: 3px; }
+        .override-warning-text {
+            display: none;
+            margin-top: 10px;
+            padding: 8px;
+            background: #b71c1c;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-align: center;
+        }
+        .override-panel.active-warning .override-warning-text { display: block; }
+
+        .btn-calibrate-link {
+            margin-top: 12px;
+            width: 100%;
+            max-width: 400px;
+            background: #1e1e1e;
+            border: 2px solid #444;
+            color: #ddd;
+            padding: 14px 10px;
+            font-size: 0.95rem;
+            border-radius: 12px;
+        }
+        .btn-calibrate-link:active { background: #333; }
+
+        .switch { position: relative; display: inline-block; width: 52px; height: 28px; flex-shrink: 0; margin-left: 10px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #444; transition: .2s; border-radius: 28px;
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+            background-color: white; transition: .2s; border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #f44336; }
+        input:checked + .slider:before { transform: translateX(24px); }
+    </style>
+</head>
+<body>
+    <h1>Air Suspension Control</h1>
+
+    <div class="sensor-panel">
+        <div class="sensor-card" onclick="toggleVolts()">
+            <div class="sensor-label">Left Height</div>
+            <div class="sensor-val" id="val-left">-- %</div>
+            <div class="sensor-volts" id="volts-left">-- V</div>
+        </div>
+        <div class="sensor-card" onclick="toggleVolts()">
+            <div class="sensor-label">Right Height</div>
+            <div class="sensor-val" id="val-right">-- %</div>
+            <div class="sensor-volts" id="volts-right">-- V</div>
+        </div>
+    </div>
+
+    <div class="duty-panel">
+        <div class="duty-label" id="duty-text">Safety Runtime Available: {{ max_run_time }}s / {{ max_run_time }}s</div>
+        <div class="duty-bar-bg">
+            <div class="duty-bar-fill" id="duty-bar"></div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <button id="btn-estop" class="full-width btn-estop" onclick="emergencyStop()">Emergency Stop</button>
+
+        <button class="full-width btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'all_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_up')" onmouseup="stop()">Up</button>
+        <button class="full-width btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'all_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_down')" onmouseup="stop()">Down</button>
+        <button class="btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'left_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_up')" onmouseup="stop()">Left Up</button>
+        <button class="btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'right_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_up')" onmouseup="stop()">Right Up</button>
+        <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'left_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_down')" onmouseup="stop()">Left Down</button>
+        <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'right_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_down')" onmouseup="stop()">Right Down</button>
+
+        <button class="full-width btn-balance-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-middle')">Auto Level Out</button>
+        <button class="full-width btn-auto-side ctrl-btn preset-btn" onclick="triggerAction('/api/auto-balance')">L + R Balance</button>
+        <button class="btn-dump-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-bottom')">Lowest Position</button>
+        <button class="btn-max-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-top')">Highest Position</button>
+    </div>
+
+    <div class="status-box" id="status">Status: Idle</div>
+
+    <div class="override-panel" id="override-panel">
+        <div class="override-row">
+            <div>
+                <div class="override-title">Ignore Sensor Height</div>
+                <div class="override-sub">Emergency bypass if a height sensor is faulty</div>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggle-ignore-sensors" onchange="toggleIgnoreSensors(this)">
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="override-warning-text">
+            WARNING: Over-inflation protection is DISABLED! Watch the car visually so you do not burst the bags.
+        </div>
+    </div>
+
+    <button class="btn-calibrate-link ctrl-btn" onclick="startCalibration()">Calibrate Sensors</button>
+
+    <script>
+        const MAX_RUN_TIME = Number("{{ max_run_time }}");
+        let activeAction = null;
+        let isPresetRunning = false;
+        let showVolts = false;
+        let lastSensorData = null;
+
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+            btn.addEventListener('selectstart', e => e.preventDefault());
+        });
+        window.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); return false; };
+
+        function toggleVolts() {
+            showVolts = !showVolts;
+            const display = showVolts ? 'block' : 'none';
+            document.getElementById('volts-left').style.display = display;
+            document.getElementById('volts-right').style.display = display;
+            if (lastSensorData) {
+                renderSensors(lastSensorData);
+            }
+        }
+
+        function renderSensors(data) {
+            document.getElementById('val-left').innerText = data.left.toFixed(0) + '%';
+            document.getElementById('val-right').innerText = data.right.toFixed(0) + '%';
+            document.getElementById('volts-left').innerText = data.left_volts.toFixed(2) + ' V';
+            document.getElementById('volts-right').innerText = data.right_volts.toFixed(2) + ' V';
+        }
+
+        function setControlsDisabled(disabled) {
+            isPresetRunning = disabled;
+            document.querySelectorAll('.ctrl-btn').forEach(btn => {
+                btn.disabled = disabled;
+                if (disabled) btn.classList.remove('active');
+            });
+            if (!disabled) {
+                syncPresetButtons();
+            }
+        }
+
+        function syncPresetButtons() {
+            const ignoreOn = document.getElementById('toggle-ignore-sensors').checked;
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.disabled = isPresetRunning || ignoreOn;
+            });
+        }
+
+        function applyOverrideUI(enabled) {
+            const panel = document.getElementById('override-panel');
+            const checkbox = document.getElementById('toggle-ignore-sensors');
+            checkbox.checked = enabled;
+            if (enabled) {
+                panel.classList.add('active-warning');
+            } else {
+                panel.classList.remove('active-warning');
+            }
+            syncPresetButtons();
+        }
+
+        function toggleIgnoreSensors(checkbox) {
+            if (checkbox.checked) {
+                const confirmed = confirm(
+                    "WARNING: Ignoring sensor heights disables over-inflation protection!\n\n" +
+                    "Only use this if a sensor is faulty. You must watch the car manually to avoid bursting the air bags.\n\n" +
+                    "Enable sensor bypass?"
+                );
+                if (!confirmed) {
+                    checkbox.checked = false;
+                    return;
+                }
+            }
+
+            fetch('/api/ignore-sensors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ignore: checkbox.checked })
+            })
+            .then(r => r.json())
+            .then(data => {
+                applyOverrideUI(data.ignore_sensors);
+            })
+            .catch(() => {
+                checkbox.checked = !checkbox.checked;
+            });
+        }
+
+        function startCalibration() {
+            const confirmed = confirm(
+                "Are you ready to calibrate the height sensors now?\n\n" +
+                "Make sure the car is in neutral on flat ground before continuing."
+            );
+            if (confirmed) {
+                window.location.href = '/calibrate';
+            }
+        }
+
+        function handleTouchStart(e, action) {
+            if (e.currentTarget.disabled) return;
+            if (e.cancelable) e.preventDefault();
+            e.currentTarget.classList.add('active');
+            start(action);
+        }
+
+        function handleTouchEnd(e) {
+            if (e.cancelable) e.preventDefault();
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            stop();
+        }
+
+        window.addEventListener('touchcancel', handleTouchEnd);
+
+        function updateSensors() {
+            fetch('/api/sensors')
+                .then(r => r.json())
+                .then(data => {
+                    lastSensorData = data;
+                    renderSensors(data);
+                    
+                    let remaining = data.remaining_time;
+                    let pct = (remaining / MAX_RUN_TIME) * 100;
+                    let bar = document.getElementById('duty-bar');
+                    
+                    bar.style.width = pct + '%';
+                    document.getElementById('duty-text').innerText = `Safety Runtime Available: ${remaining.toFixed(1)}s / ${MAX_RUN_TIME}s`;
+                    
+                    if (pct < 20) bar.style.backgroundColor = '#f44336';
+                    else if (pct < 50) bar.style.backgroundColor = '#ff9800';
+                    else bar.style.backgroundColor = '#4caf50';
+
+                    applyOverrideUI(data.ignore_sensors);
+                }).catch(() => {});
+        }
+
+        setInterval(updateSensors, 500);
+        updateSensors();
+
+        function start(action) {
+            if (activeAction === action) return;
+            activeAction = action;
+            document.getElementById('status').innerText = "Active: " + action.replace('_', ' ').toUpperCase();
+            fetch('/api/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            }).then(r => {
+                if (!r.ok) {
+                    r.json().then(err => {
+                        document.getElementById('status').innerText = "LIMIT REACHED: " + err.message;
+                    });
+                }
+            });
+        }
+
+        function stop() {
+            if (!activeAction) return;
+            activeAction = null;
+            document.getElementById('status').innerText = "Status: Idle";
+            fetch('/api/control', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'stop' })
+            });
+        }
+
+        function triggerAction(endpoint) {
+            setControlsDisabled(true);
+            document.getElementById('status').innerText = "Status: Processing Preset...";
+            fetch(endpoint, { method: 'POST' })
+                .then(r => r.json())
+                .then(res => {
+                    document.getElementById('status').innerText = "Status: " + res.message;
+                })
+                .catch(() => {
+                    document.getElementById('status').innerText = "Status: Request failed";
+                })
+                .finally(() => {
+                    setControlsDisabled(false);
+                });
+        }
+
+        function emergencyStop() {
+            activeAction = null;
+            document.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('status').innerText = "EMERGENCY STOP TRIGGERED";
+            fetch('/api/estop', { method: 'POST' })
+                .then(r => r.json())
+                .then(res => {
+                    document.getElementById('status').innerText = "Status: " + res.message;
+                })
+                .finally(() => {
+                    setControlsDisabled(false);
+                });
+        }
+    </script>
+</body>
+</html>

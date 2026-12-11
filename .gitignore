@@ -1,3 +1,3 @@
 venv
-src/.lgf-ntfy0
-src/__pycache__
+*.lgf-ntfy0
+*__pycache__

@@ -45,6 +45,7 @@ I used a RPi4 (2GB)
 - Multiple (x2+) 2x20 40 Pin Stacking Female Headers
 - ULN2803A Darlington Driver IC (18p SMD)
 - M2.5 standoff kit (for securing the Pi)
+- 5 way Wago connectors
 
 Most of these components are available on the Farnell/Digikey website and any that aren't available are available on eBay/Amazon without issue. 
 
@@ -76,8 +77,45 @@ Most of these components are available on the Farnell/Digikey website and any th
 
 ## Hardware Setup
 
-How here comes the scary bit, cutting the wires from your old controller and putting them in the board you've built.
+How here comes the scary bit, cutting the wires from your old controller and putting them in the board you've built. You'll have to cut wires from your existing suspension for this. 
 
+Before starting, strip a thick wire (1.5mm2+) and solder it to the underside of the connectors shown below - Black (Ground) needs to lay across 9, 10, 11 and 12 whereas Red (12V) needs to lay across 5, 6, 7 and 8. Make sure there's enough length on this cable to position the controller where you need. 
 
+![Air Suspension Pinout](https://github.com/alyssaholland99/Mercedes-Air-Suspension/blob/main/images/Air%20Suspension%20Pinout.png?raw=true)
 
+| Pin | Colour | Use | Notes |
+|-----| ------ | --- | ----- |
+| 1 | White | Compressor | Wire the white from the Relay to this |
+| 2 | Black & Yellow | Main Pressure Relief Valve | |
+| 3 | Green & Yellow | Left Hand Valve | |
+| 4 | Red & Yellow | Right Hand Valve | |
+| 5 | Red | 12V to USB C | For the Raspberry Pi | 
+| 6 | Unused | | 12V power |
+| 7 | Unused | | 12V power |
+| 8 | Unused | | 12V power |
+| 9 | Black | 12V to USB C | For the Raspberry Pi |
+| 10 | Black | Relay Ground | Wire the black from the Relay to this |
+| 11 | Unused | | Ground |
+| 12 | Unused | | Ground |
+| 13 | (Blue & Green) & (Blue & Yellow) | 3.3v reverence to height sensor |  |
+| 14 | (Brown & Green) & (Brown & Yellow) | | Ground reference to height sensor |
+| 15 | Yellow | Height Sensor | |
+| 16 | Orange | Height Sensor | |
+| 17 | Unused | | Can be used for the purple/green sensor cable for redundancy but not implemented in code |
+| 18 | Unused | | Can be used for the purple/green sensor cable for redundancy but not implemented in code  |
 
+In addition to this, you need to wire the Blue wire from the relay to the Blue & Grey wire from the Air Suspension controller.
+
+You can then wire up the 12V and Ground using Wago connectors, the thick Red wire from the OEM controller is your 12V and the thick Brown is your Ground, cut those, strip and put each into their own Wago connector. 
+
+Wire up the controller Red and Black you soldered earlier into the Wago, making sure to match the colours (Red to Red (12V) and Black to Brown (Ground)).
+
+You'll then haave to give the big relay 12V power, wire that into the Red (12V) Wago.
+
+Once you've done all of those steps, it should be wired in correctly and as long as the Pi powers up using the 12V to USB C cable, you should be able to control your suspension using your phone. 
+
+## Accessing via Hotspot
+
+Connect to the WiFi network you set up earlier. 
+
+The URL to access the controls via the hotspot is [http://10.42.0.1](http://10.42.0.1) which you should be able to access via your browser. 

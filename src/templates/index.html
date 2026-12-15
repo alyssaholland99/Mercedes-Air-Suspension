@@ -231,7 +231,7 @@
             if (endpoint === '/api/preset-bottom') {
                 const confirmed = confirm(
                     "Lower suspension to the lowest position?\n\n" +
-                    "Only do this when parked on level ground."
+                    "Please do not drive while the suspension is this low"
                 );
                 if (!confirmed) return;
             }
@@ -277,6 +277,30 @@
                 toggleBtn.classList.remove('warning-active');
             }
             syncPresetButtons();
+        }
+
+        function getHeightColor(pct) {
+            if (pct <= 20 || pct >= 80) {
+                return '#f44336'; // Red (0-20% and 80-100%)
+            }
+            if ((pct > 20 && pct < 40) || (pct > 70 && pct < 80)) {
+                return '#ff9800'; // Orange (20-40% and 70-80%)
+            }
+            return '#4caf50';     // Green (40-70%)
+        }
+
+        function renderSensors(data) {
+            const leftEl = document.getElementById('val-left');
+            const rightEl = document.getElementById('val-right');
+
+            leftEl.innerText = data.left.toFixed(0) + '%';
+            rightEl.innerText = data.right.toFixed(0) + '%';
+
+            leftEl.style.color = getHeightColor(data.left);
+            rightEl.style.color = getHeightColor(data.right);
+
+            document.getElementById('volts-left').innerText = data.left_volts.toFixed(2) + ' V';
+            document.getElementById('volts-right').innerText = data.right_volts.toFixed(2) + ' V';
         }
     </script>
 </body>

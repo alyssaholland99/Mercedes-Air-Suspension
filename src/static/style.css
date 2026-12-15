@@ -123,6 +123,7 @@ body.page-calibrate h1 {
     font-weight: bold;
     color: #4caf50;
     margin-top: 5px;
+    transition: color 0.2s ease;
 }
 
 .sensor-volts {

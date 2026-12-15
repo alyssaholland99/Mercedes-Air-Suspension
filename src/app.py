@@ -11,6 +11,7 @@ import config
 import safety
 import hardware
 from logger import get_logger
+from http.server import HTTPServer, BaseHTTPRequestHandler
 
 log = get_logger("app")
 
@@ -580,6 +581,26 @@ def preset_bottom():
 def service_worker():
     return app.send_static_file('sw.js'), 200, {'Content-Type': 'application/javascript'}
 
+class RedirectToHTTPS(BaseHTTPRequestHandler):
+    def do_GET(self):
+        host = self.headers.get('Host', '').split(':')[0]
+        target = f"https://{host}{self.path}"
+        self.send_response(301)
+        self.send_header('Location', target)
+        self.end_headers()
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def log_message(self, format, *args):
+        # Suppress console spam from redirect requests
+        return
+
+def start_http_redirect():
+    server = HTTPServer(('0.0.0.0', 80), RedirectToHTTPS)
+    server.serve_forever()
+
 if __name__ == '__main__':
-    log.info("[APP] Starting Air Suspension Control server on 0.0.0.0:80")
+    threading.Thread(target=start_http_redirect, daemon=True).start()
+    log.info("[APP] Starting Air Suspension Control server on 0.0.0.0:443")
     app.run(host='0.0.0.0', port=443, debug=False, threaded=True, ssl_context=('/suspension/src/cert.pem', '/suspension/src/key.pem'))

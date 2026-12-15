@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Air Suspension Control</title>
     <link rel="stylesheet" href="/static/style.css">
+    <meta name="theme-color" content="#121212">
+    <link rel="manifest" href="/static/manifest.json">
 </head>
 <body>
     <div id="conn-indicator" class="conn-indicator connecting" role="status" aria-label="Connecting to WebSocket" title="Connecting to WebSocket..."></div>
@@ -128,6 +130,19 @@
             </div>
 
             <button class="btn-calibrate-link ctrl-btn" onclick="startCalibration()">Calibrate Sensors</button>
+
+            <hr>
+
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button type="button" class="btn-calibrate-link ctrl-btn" style="flex: 1; margin-top: 0;" onclick="downloadCertificate()">
+                    Download Certificate
+                </button>
+                <a class="btn-calibrate-link ctrl-btn"
+                    style="flex: 1; margin-top: 0; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; box-sizing: border-box;"
+                    href="intent:#Intent;action=android.settings.SETTINGS;package=com.android.settings;end">
+                    Open Android Settings
+                </a>
+            </div>
         </div>
     </div>
 
@@ -401,6 +416,36 @@
             plotSeries('left', '#4fc3f7');
             plotSeries('right', '#ffb74d');
         }
+
+        function downloadCertificate() {
+            alert(
+                'Certificate downloaded as "air-suspension-ca.crt".\n\n' +
+                'To remove the top browser bar:\n' +
+                '1. Open Android Settings\n' +
+                '2. Go to Security & privacy -> More security settings -> Encryption & credentials\n' +
+                '3. Tap "Install a certificate" -> "CA certificate"\n' +
+                '4. Select "air-suspension-ca.crt" from Downloads'
+            );
+
+            // 1. Trigger the certificate download
+            const link = document.createElement('a');
+            link.href = '/download-cert';
+            link.download = 'air-suspension-ca.crt';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // 2. Give the download 4s to start, then open Android Security Settings
+            setTimeout(() => {
+                // Opens Android Security & Privacy settings on Samsung / Android
+                window.location.href = 'intent:#Intent;action=android.settings.SECURITY_SETTINGS;end';
+            }, 4000);
+        }
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => {});
+        }
+
     </script>
 </body>
 </html>

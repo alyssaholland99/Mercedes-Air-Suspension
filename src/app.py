@@ -4,7 +4,7 @@ import signal
 import sys
 import threading
 import uuid
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify, request, send_file
 from flask_sock import Sock
 from simple_websocket import ConnectionClosed
 import config
@@ -40,7 +40,6 @@ def _handle_shutdown_signal(signum, frame):
 if threading.current_thread() is threading.main_thread():
     signal.signal(signal.SIGTERM, _handle_shutdown_signal)
     signal.signal(signal.SIGINT, _handle_shutdown_signal)
-
 
 def is_client_connected(client_id=None):
     """Returns True if the given WebSocket client (or any client if None) is connected."""
@@ -210,6 +209,14 @@ def execute_control(action, bypass_limits=False, client_id=None, source="WS"):
 
     return {"status": "ok", "action": action}, 200
 
+@app.route('/download-cert')
+def download_cert():
+    return send_file(
+        '/suspension/src/cert.pem',
+        as_attachment=True,
+        download_name='air-suspension-ca.crt',
+        mimetype='application/x-x509-ca-cert'
+    )
 
 @sock.route('/ws')
 def websocket_control(ws):
@@ -569,7 +576,10 @@ def preset_bottom():
     finally:
         finish_preset(client_id, preset_run_id)
 
+@app.route('/sw.js')
+def service_worker():
+    return app.send_static_file('sw.js'), 200, {'Content-Type': 'application/javascript'}
 
 if __name__ == '__main__':
     log.info("[APP] Starting Air Suspension Control server on 0.0.0.0:80")
-    app.run(host='0.0.0.0', port=80, debug=False, threaded=True)
+    app.run(host='0.0.0.0', port=443, debug=False, threaded=True, ssl_context=('/suspension/src/cert.pem', '/suspension/src/key.pem'))

@@ -381,8 +381,8 @@ HTML_TEMPLATE = """
         .btn-max-all { border-color: #4caf50; background: #1b5e20; color: #fff; }
         .btn-max-all:active, .btn-max-all.active { background-color: #4caf50; border-color: #81c784; color: #000; }
 
-        .btn-balance-all { border-color: #3262a8; background: #e65100; color: #fff; }
-        .btn-balance-all:active, .btn-balance-all.active { background-color: #326fa8; border-color: #ffb74d; color: #000; }
+        .btn-balance-all { border-color: #ff9800; background: #e65100; color: #fff; }
+        .btn-balance-all:active, .btn-balance-all.active { background-color: #ff9800; border-color: #ffb74d; color: #000; }
 
         .btn-dump-all { border-color: #b71c1c; background: #880e4f; color: #fff; }
         .btn-dump-all:active, .btn-dump-all.active { background-color: #d32f2f; border-color: #ef5350; color: #fff; }

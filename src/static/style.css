@@ -243,8 +243,8 @@ body.page-calibrate .btn-estop {
 .btn-max-all { border-color: #4caf50; background: #1b5e20; color: #fff; }
 .btn-max-all:active, .btn-max-all.active { background-color: #4caf50; border-color: #81c784; color: #000; }
 
-.btn-balance-all { border-color: #ff9800; background: #e65100; color: #fff; }
-.btn-balance-all:active, .btn-balance-all.active { background-color: #ff9800; border-color: #ffb74d; color: #000; }
+.btn-balance-all { border-color: #060a75; background: #326fa8; color: #fff; }
+.btn-balance-all:active, .btn-balance-all.active { background-color: #326fa8; border-color: #060a75; color: #000; }
 
 .btn-dump-all { border-color: #b71c1c; background: #880e4f; color: #fff; }
 .btn-dump-all:active, .btn-dump-all.active { background-color: #d32f2f; border-color: #ef5350; color: #fff; }
@@ -409,4 +409,90 @@ input:checked + .slider:before { transform: translateX(24px); }
     color: #aaa;
     padding: 14px;
     font-size: 0.9rem;
+}
+
+hr {
+    width: 100%;
+    max-width: 400px;
+    border: none;
+    border-top: 1px solid #333;
+    margin: 15px 0;
+}
+.grid hr {
+    margin: 4px 0;
+}
+.status-box {
+    margin-top: 0;
+    padding: 10px;
+    background: #1e1e1e;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+    font-size: 0.85rem;
+    color: #aaa;
+}
+
+.settings-container {
+    width: 100%;
+    max-width: 400px;
+    margin-top: 15px;
+}
+.btn-settings-toggle {
+    position: relative;
+    width: 100%;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    color: #aaa;
+    padding: 12px 15px;
+    font-size: 0.9rem;
+    border-radius: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+#settings-arrow {
+    position: absolute;
+    right: 15px;
+}
+.btn-settings-toggle.warning-active {
+    border-color: #f44336;
+    color: #ff8a80;
+    background: #2b1414;
+}
+.settings-menu {
+    display: none;
+    margin-top: 10px;
+}
+.settings-menu.open {
+    display: block;
+}
+.settings-menu .override-panel {
+    margin-top: 0;
+}
+
+.btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn-icon svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+.icon-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+}
+.icon-pair svg {
+    width: 17px;
+    height: 17px;
 }

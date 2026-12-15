@@ -30,41 +30,98 @@
         </div>
     </div>
 
-    <div class="grid">
+<div class="grid">
         <button id="btn-estop" class="full-width btn-estop" onclick="emergencyStop()">Emergency Stop</button>
 
-        <button class="full-width btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'all_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_up')" onmouseup="stop()">Up</button>
-        <button class="full-width btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'all_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_down')" onmouseup="stop()">Down</button>
-        <button class="btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'left_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_up')" onmouseup="stop()">Left Up</button>
-        <button class="btn-up ctrl-btn" ontouchstart="handleTouchStart(event, 'right_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_up')" onmouseup="stop()">Right Up</button>
-        <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'left_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_down')" onmouseup="stop()">Left Down</button>
-        <button class="btn-down ctrl-btn" ontouchstart="handleTouchStart(event, 'right_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_down')" onmouseup="stop()">Right Down</button>
+        <hr class="full-width">
 
-        <button class="full-width btn-balance-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-middle')">Auto Level Out</button>
+        <button class="full-width btn-up ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'all_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_up')" onmouseup="stop()">
+            <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            <span>Up</span>
+            <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+        <button class="full-width btn-down ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'all_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('all_down')" onmouseup="stop()">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            <span>Down</span>
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+        </button>
+
+        <button class="btn-up ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'left_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_up')" onmouseup="stop()">
+            <span class="icon-pair">
+                <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </span>
+            <span>Left Up</span>
+        </button>
+        <button class="btn-up ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'right_up')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_up')" onmouseup="stop()">
+            <span>Right Up</span>
+            <span class="icon-pair">
+                <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            </span>
+        </button>
+
+        <button class="btn-down ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'left_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('left_down')" onmouseup="stop()">
+            <span class="icon-pair">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            </span>
+            <span>Left Down</span>
+        </button>
+        <button class="btn-down ctrl-btn btn-icon" ontouchstart="handleTouchStart(event, 'right_down')" ontouchend="handleTouchEnd(event)" onmousedown="start('right_down')" onmouseup="stop()">
+            <span>Right Down</span>
+            <span class="icon-pair">
+                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            </span>
+        </button>
+
+        <hr class="full-width">
+
+        <button class="full-width btn-balance-all ctrl-btn preset-btn btn-icon" onclick="triggerAction('/api/preset-middle')">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg>
+            <span>Auto Level Out</span>
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg>
+        </button>
         <!--<button class="full-width btn-auto-side ctrl-btn preset-btn" onclick="triggerAction('/api/auto-balance')">L + R Balance</button>-->
-        <button class="btn-dump-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-bottom')">Lowest Position</button>
-        <button class="btn-max-all ctrl-btn preset-btn" onclick="triggerAction('/api/preset-top')">Highest Position</button>
+        <button class="btn-dump-all ctrl-btn preset-btn btn-icon" onclick="triggerAction('/api/preset-bottom')">
+            <svg viewBox="0 0 24 24"><path d="M12 4v16M7 10l5 5 5-5M7 15l5 5 5-5"/></svg>
+            <span>Lowest Position</span>
+            <svg viewBox="0 0 24 24"><path d="M12 4v16M7 10l5 5 5-5M7 15l5 5 5-5"/></svg>
+        </button>
+        <button class="btn-max-all ctrl-btn preset-btn btn-icon" onclick="triggerAction('/api/preset-top')">
+            <svg viewBox="0 0 24 24"><path d="M12 20V4M7 14l5-5 5 5M7 9l5-5 5 5"/></svg>
+            <span>Highest Position</span>
+            <svg viewBox="0 0 24 24"><path d="M12 20V4M7 14l5-5 5 5M7 9l5-5 5 5"/></svg>
+        </button>
     </div>
+
+    <hr>
 
     <div class="status-box" id="status">Status: Idle</div>
 
-    <div class="override-panel" id="override-panel">
-        <div class="override-row">
-            <div>
-                <div class="override-title">Ignore Sensor Height</div>
-                <div class="override-sub">Emergency bypass if a height sensor is faulty</div>
+    <div class="settings-container">
+        <button type="button" class="btn-settings-toggle" id="btn-settings-toggle" onclick="toggleSettings()">
+            <span>Settings</span>
+            <span id="settings-arrow">▼</span>
+        </button>
+
+        <div class="settings-menu" id="settings-menu">
+            <div class="override-panel" id="override-panel">
+                <div class="override-row">
+                    <div>
+                        <div class="override-title">Ignore Sensor Height</div>
+                        <div class="override-sub">Emergency bypass if a height sensor is faulty</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="toggle-ignore-sensors" onchange="toggleIgnoreSensors(this)">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="override-warning-text">
+                    WARNING: Over-inflation protection is DISABLED! Watch the car visually so you do not burst the bags.
+                </div>
             </div>
-            <label class="switch">
-                <input type="checkbox" id="toggle-ignore-sensors" onchange="toggleIgnoreSensors(this)">
-                <span class="slider"></span>
-            </label>
-        </div>
-        <div class="override-warning-text">
-            WARNING: Over-inflation protection is DISABLED! Watch the car visually so you do not burst the bags.
+
+            <button class="btn-calibrate-link ctrl-btn" onclick="startCalibration()">Calibrate Sensors</button>
         </div>
     </div>
-
-    <button class="btn-calibrate-link ctrl-btn" onclick="startCalibration()">Calibrate Sensors</button>
 
     <script src="/static/ws_client.js"></script>
     <script>
@@ -199,6 +256,28 @@
 
         setInterval(updateSensors, 500);
         updateSensors();
+
+        function toggleSettings() {
+            const menu = document.getElementById('settings-menu');
+            const arrow = document.getElementById('settings-arrow');
+            const isOpen = menu.classList.toggle('open');
+            arrow.innerText = isOpen ? '▲' : '▼';
+        }
+
+        function applyOverrideUI(enabled) {
+            const panel = document.getElementById('override-panel');
+            const toggleBtn = document.getElementById('btn-settings-toggle');
+            const checkbox = document.getElementById('toggle-ignore-sensors');
+            checkbox.checked = enabled;
+            if (enabled) {
+                panel.classList.add('active-warning');
+                toggleBtn.classList.add('warning-active');
+            } else {
+                panel.classList.remove('active-warning');
+                toggleBtn.classList.remove('warning-active');
+            }
+            syncPresetButtons();
+        }
     </script>
 </body>
 </html>

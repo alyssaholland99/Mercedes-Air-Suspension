@@ -10,7 +10,7 @@
     <div id="conn-indicator" class="conn-indicator connecting" role="status" aria-label="Connecting to WebSocket" title="Connecting to WebSocket..."></div>
     <h1>Air Suspension Control</h1>
 
-    <div class="sensor-panel">
+<div class="sensor-panel">
         <div class="sensor-card clickable" onclick="toggleVolts()">
             <div class="sensor-label">Left Height</div>
             <div class="sensor-val" id="val-left">-- %</div>
@@ -20,6 +20,14 @@
             <div class="sensor-label">Right Height</div>
             <div class="sensor-val" id="val-right">-- %</div>
             <div class="sensor-volts" id="volts-right">-- V</div>
+        </div>
+        <div class="sensor-graph-wrap" id="sensor-graph-wrap">
+            <div class="graph-legend">
+                <span><span class="legend-dot" style="background:#4fc3f7;"></span>Left</span>
+                <span><span class="legend-dot" style="background:#ffb74d;"></span>Right</span>
+                <span>(Last 30s)</span>
+            </div>
+            <canvas id="height-graph"></canvas>
         </div>
     </div>
 
@@ -206,7 +214,9 @@
                 .then((r) => r.json())
                 .then((data) => {
                     lastSensorData = data;
+                    recordSensorHistory(data.left, data.right);
                     renderSensors(data);
+                    drawHeightGraph();
 
                     const remaining = data.remaining_time;
                     const pct = (remaining / MAX_RUN_TIME) * 100;
@@ -301,6 +311,95 @@
 
             document.getElementById('volts-left').innerText = data.left_volts.toFixed(2) + ' V';
             document.getElementById('volts-right').innerText = data.right_volts.toFixed(2) + ' V';
+        }
+
+        const sensorHistory = []; // Stores { t, left, right } for the last 30 seconds
+
+        function toggleVolts() {
+            showVolts = !showVolts;
+            const display = showVolts ? 'block' : 'none';
+            document.getElementById('volts-left').style.display = display;
+            document.getElementById('volts-right').style.display = display;
+            document.getElementById('sensor-graph-wrap').style.display = display;
+            if (lastSensorData) {
+                renderSensors(lastSensorData);
+            }
+            if (showVolts) {
+                drawHeightGraph();
+            }
+        }
+
+        function recordSensorHistory(left, right) {
+            const now = Date.now();
+            sensorHistory.push({ t: now, left, right });
+            const cutoff = now - 30000;
+            while (sensorHistory.length > 0 && sensorHistory[0].t < cutoff) {
+                sensorHistory.shift();
+            }
+        }
+
+        function drawHeightGraph() {
+            const canvas = document.getElementById('height-graph');
+            if (!canvas || !showVolts) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const padLeft = 28;
+            const padRight = 6;
+            const padTop = 8;
+            const padBottom = 8;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Grid lines & Y-axis labels (0%, 50%, 100%)
+            ctx.strokeStyle = '#2c2c2c';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = '#777';
+            ctx.font = '10px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            [0, 50, 100].forEach(pct => {
+                const y = padTop + plotH - (pct / 100) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(w - padRight, y);
+                ctx.stroke();
+                ctx.fillText(pct + '%', padLeft - 4, y);
+            });
+
+            if (sensorHistory.length < 2) return;
+
+            const now = Date.now();
+            const startTime = now - 30000;
+
+            function plotSeries(key, color) {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.lineJoin = 'round';
+
+                sensorHistory.forEach((pt, idx) => {
+                    const x = padLeft + Math.max(0, (pt.t - startTime) / 30000) * plotW;
+                    const y = padTop + plotH - (pt[key] / 100) * plotH;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+            }
+
+            plotSeries('left', '#4fc3f7');
+            plotSeries('right', '#ffb74d');
         }
     </script>
 </body>
